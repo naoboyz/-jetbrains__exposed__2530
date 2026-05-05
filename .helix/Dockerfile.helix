@@ -1,0 +1,20 @@
+FROM eclipse-temurin:17-jdk
+
+RUN _jh="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" && ln -sfn "$_jh" /opt/helix-jdk
+ENV JAVA_HOME=/opt/helix-jdk
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl wget jq ripgrep && rm -rf /var/lib/apt/lists/*
+
+RUN check_min() { tool=$1 ; min=$2 ; actual=$3 ; ok=$(awk "BEGIN{ split(\"$actual\",a,\".\") ; split(\"$min\",m,\".\") ; for(i=1 ; i<=3 ; i++){ if(a[i]+0>m[i]+0){print 1 ; exit} if(a[i]+0<m[i]+0){print 0 ; exit} } ; print 1}") ; if [ "$ok" -ne 1 ] ; then echo "FAIL: $tool $actual < minimum $min" >&2 ; exit 1 ; fi ; echo "OK: $tool $actual >= $min" ; } ; check_min git 2.25.0 "$(git --version | awk '{print $3}')" && check_min curl 7.70.0 "$(curl --version | head -1 | awk '{print $2}')" && check_min jq 1.6 "$(jq --version | sed 's/^jq-//')" && check_min rg 13.0.0 "$(rg --version | head -1 | awk '{print $2}')"
+
+WORKDIR /app
+
+COPY . .
+
+ENV GRADLE_OPTS="-Xmx2048m -Dorg.gradle.daemon=false"
+
+RUN chmod +x gradlew && for i in 1 2 3 4 5 6 7 8 ; do if ./gradlew dependencies --no-daemon ; then echo "Gradle dependency resolution succeeded on attempt $i" ; break ; else echo "Gradle dependency resolution attempt $i failed, retrying in 60s..." ; sleep 60 ; fi ; done
+
+CMD ["sh", "-c", "./gradlew test --no-daemon"]
