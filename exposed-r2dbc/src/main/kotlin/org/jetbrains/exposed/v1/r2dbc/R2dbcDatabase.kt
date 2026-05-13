@@ -4,7 +4,6 @@ import io.r2dbc.spi.ConnectionFactories
 import io.r2dbc.spi.ConnectionFactory
 import io.r2dbc.spi.ConnectionFactoryOptions
 import io.r2dbc.spi.IsolationLevel
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.DatabaseApi
 import org.jetbrains.exposed.v1.core.InternalApi
 import org.jetbrains.exposed.v1.core.Version
@@ -56,7 +55,7 @@ class R2dbcDatabase private constructor(
      * a transaction block, a temporary connection is instantiated to call [body] before being closed.
      */
 internal suspend fun <T> connectionMetadata(body: R2dbcExposedDatabaseMetadata.() -> T): T =
-    metadata(body)
+    metadata { body() }
     /**
      * Calls the specified function [body] with an [R2dbcLocalMetadataImpl] implementation as its receiver and
      * returns the retrieved metadata from a local provider as a result.
@@ -97,16 +96,12 @@ internal suspend fun <T> connectionMetadata(body: R2dbcExposedDatabaseMetadata.(
     private var connectionUrlMode: String? = null
 
     override val dialectMode: String? by lazy {
-        if (connectionUrlMode != H2_INVALID_MODE) {
-            connectionUrlMode
-        } else {
-            // dialectMode is used by property h2Mode in many places in exposed-core & cannot be made to suspend.
-            // this branch should only be reached if ConnectionFactoryOptions fails to return a database value,
-            // which should be highly unlikely given that the parsing happens when R2dbcDatabase.connect() is called.
-           metadata { getDatabaseDialectMode() }    
-        }
-
-    override val version: Version by lazy { connectionMetadata { getVersion() } }
+    if (connectionUrlMode != H2_INVALID_MODE) {
+        connectionUrlMode
+    } else {
+        metadata { getDatabaseDialectMode() }
+    }
+}
 
     override val fullVersion: String by lazy { connectionMetadata { getDatabaseProductVersion() } }
 
