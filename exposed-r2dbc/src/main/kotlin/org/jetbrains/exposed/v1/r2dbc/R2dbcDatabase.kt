@@ -55,8 +55,9 @@ class R2dbcDatabase private constructor(
      * itself. Metadata retrieval that requires sending a query to the database will not be accepted. If called outside
      * a transaction block, a temporary connection is instantiated to call [body] before being closed.
      */
-    internal fun <T> connectionMetadata(body: R2dbcExposedDatabaseMetadata.() -> T): T = runBlocking { metadata(body) }
-
+internal suspend fun <T> connectionMetadata(
+    body: R2dbcExposedDatabaseMetadata.() -> T
+): T = metadata(body)
     /**
      * Calls the specified function [body] with an [R2dbcLocalMetadataImpl] implementation as its receiver and
      * returns the retrieved metadata from a local provider as a result.
@@ -103,8 +104,7 @@ class R2dbcDatabase private constructor(
             // dialectMode is used by property h2Mode in many places in exposed-core & cannot be made to suspend.
             // this branch should only be reached if ConnectionFactoryOptions fails to return a database value,
             // which should be highly unlikely given that the parsing happens when R2dbcDatabase.connect() is called.
-            runBlocking { metadata { getDatabaseDialectMode() } }
-        }
+           metadata { getDatabaseDialectMode() }        }
     }
 
     override val version: Version by lazy { connectionMetadata { getVersion() } }
