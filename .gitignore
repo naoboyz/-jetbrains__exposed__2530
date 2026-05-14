@@ -1,0 +1,14 @@
+*.iml
+**/.idea/*
+!.idea/vcs.xml
+!.idea/icon.png
+!.idea/detekt.xml
+!.idea/externalDependencies.xml
+.gradle/
+out/
+build/
+classes/
+**/jetbrains.db
+.DS_Store
+.kotlin
+/.run/

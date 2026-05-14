@@ -1,0 +1,10 @@
+{
+  "test_validation_mode": "subset",
+  "validation_test_files": [
+    "exposed-tests/src/test/kotlin/org/jetbrains/exposed/v1/tests/VersionTests.kt",
+    "exposed-tests/src/test/kotlin/org/jetbrains/exposed/v1/tests/h2/H2Tests.kt",
+    "exposed-tests/src/test/kotlin/org/jetbrains/exposed/v1/tests/sqlite/ForeignKeyConstraintTests.kt"
+  ],
+  "validation_test_file_count": 3,
+  "validation_tests_executed": 1
+}
