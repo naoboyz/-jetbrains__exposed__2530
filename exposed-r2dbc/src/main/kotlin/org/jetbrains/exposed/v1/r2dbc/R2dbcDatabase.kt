@@ -4,6 +4,7 @@ import io.r2dbc.spi.ConnectionFactories
 import io.r2dbc.spi.ConnectionFactory
 import io.r2dbc.spi.ConnectionFactoryOptions
 import io.r2dbc.spi.IsolationLevel
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.DatabaseApi
 import org.jetbrains.exposed.v1.core.InternalApi
 import org.jetbrains.exposed.v1.core.Version
@@ -54,8 +55,10 @@ class R2dbcDatabase private constructor(
      * itself. Metadata retrieval that requires sending a query to the database will not be accepted. If called outside
      * a transaction block, a temporary connection is instantiated to call [body] before being closed.
      */
-internal suspend fun <T> connectionMetadata(body: R2dbcExposedDatabaseMetadata.() -> T): T =
-    metadata { body() }
+    internal suspend fun <T> connectionMetadata(
+        body: R2dbcExposedDatabaseMetadata.() -> T
+    ): T = metadata { body() }
+
     /**
      * Calls the specified function [body] with an [R2dbcLocalMetadataImpl] implementation as its receiver and
      * returns the retrieved metadata from a local provider as a result.
@@ -70,12 +73,13 @@ internal suspend fun <T> connectionMetadata(body: R2dbcExposedDatabaseMetadata.(
     }
 
     private var connectionUrl: String = ""
-
     override val url: String
         get() = connectionUrl
 
     override val vendor: String by lazy {
-        resolvedVendor ?: connectionMetadata { getDatabaseDialectName() }
+        resolvedVendor ?: runBlocking {
+            connectionMetadata { getDatabaseDialectName() }
+        }
     }
 
     override val dialect: DatabaseDialect by lazy {
@@ -96,24 +100,48 @@ internal suspend fun <T> connectionMetadata(body: R2dbcExposedDatabaseMetadata.(
     private var connectionUrlMode: String? = null
 
     override val dialectMode: String? by lazy {
-    if (connectionUrlMode != H2_INVALID_MODE) {
-        connectionUrlMode
-    } else {
-        metadata { getDatabaseDialectMode() }
+        if (connectionUrlMode != H2_INVALID_MODE) {
+            connectionUrlMode
+        } else {
+            runBlocking {
+                metadata { getDatabaseDialectMode() }
+            }
+        }
     }
-}
 
-    override val fullVersion: String by lazy { connectionMetadata { getDatabaseProductVersion() } }
+    override val version: Version by lazy {
+        runBlocking {
+            metadata { version }
+        }
+    }
 
-    override val supportsAlterTableWithAddColumn: Boolean by lazy { localMetadata { supportsAlterTableWithAddColumn } }
+    override val fullVersion: String by lazy {
+        runBlocking {
+            connectionMetadata { getDatabaseProductVersion() }
+        }
+    }
 
-    override val supportsAlterTableWithDropColumn: Boolean by lazy { localMetadata { supportsAlterTableWithDropColumn } }
+    override val supportsAlterTableWithAddColumn: Boolean by lazy {
+        localMetadata { supportsAlterTableWithAddColumn }
+    }
 
-    override val supportsMultipleResultSets: Boolean by lazy { localMetadata { supportsMultipleResultSets } }
+    override val supportsAlterTableWithDropColumn: Boolean by lazy {
+        localMetadata { supportsAlterTableWithDropColumn }
+    }
 
-    override val supportsSelectForUpdate: Boolean by lazy { localMetadata { supportsSelectForUpdate } }
+    override val supportsMultipleResultSets: Boolean by lazy {
+        localMetadata { supportsMultipleResultSets }
+    }
 
-    override val identifierManager: IdentifierManagerApi by lazy { connectionMetadata { identifierManager } }
+    override val supportsSelectForUpdate: Boolean by lazy {
+        localMetadata { supportsSelectForUpdate }
+    }
+
+    override val identifierManager: IdentifierManagerApi by lazy {
+        runBlocking {
+            connectionMetadata { identifierManager }
+        }
+    }
 
     companion object {
 
